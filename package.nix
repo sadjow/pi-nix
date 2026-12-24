@@ -21,7 +21,9 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/earendil-works/pi/releases/download/v${sources.version}/${platforms.${system}.asset}";
-    hash = sources.hashes.${system};
+    # The updater leaves out the hash when a release has no Intel macOS archive.
+    hash = sources.hashes.${system} or (throw
+      "Pi ${sources.version} has no ${system} build. Install an earlier version tag instead: https://github.com/sadjow/pi-nix#intel-macs");
   };
 
   sourceRoot = "pi";

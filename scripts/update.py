@@ -32,7 +32,8 @@ def release_sources(release, platforms, fetch=read_url):
         raise ValueError("Expected a published stable release")
     assets = {asset["name"]: asset for asset in release["assets"]}
     base_url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/"
-    required = ["SHA256SUMS", *(platform["asset"] for platform in platforms.values())]
+    required = ["SHA256SUMS", *(platform["asset"] for platform in platforms.values()
+                                if not platform.get("optional") or platform["asset"] in assets)]
     for name in required:
         if name not in assets or assets[name]["browser_download_url"] != base_url + name:
             raise ValueError(f"Missing or unexpected release asset: {name}")
@@ -46,6 +47,12 @@ def release_sources(release, platforms, fetch=read_url):
     hashes = {}
     for system, platform in platforms.items():
         name = platform["asset"]
+        if name not in assets:
+            # A listed checksum means that the archive should be there.
+            if name in checksums:
+                raise ValueError(f"Missing or unexpected release asset: {name}")
+            print(f"Pi {version} has no {name}; {system} is left out of this release", file=sys.stderr)
+            continue
         digest = hashlib.sha256(fetch(base_url + name)).digest()
         if digest.hex() != checksums.get(name):
             raise ValueError(f"Checksum mismatch for {name}")
@@ -73,7 +80,8 @@ def update(root=ROOT, version=None, fetch=read_url):
     if current and not version:
         if tuple(map(int, latest.split("."))) < tuple(map(int, current["version"].split("."))):
             raise ValueError("Refusing an automatic downgrade")
-        if current["version"] == latest and set(current["hashes"]) == set(platforms):
+        required = {system for system, platform in platforms.items() if not platform.get("optional")}
+        if current["version"] == latest and required <= set(current["hashes"]) <= set(platforms):
             if all(re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", h) for h in current["hashes"].values()):
                 print(f"Pi {latest} is already packaged")
                 return False
@@ -85,7 +93,7 @@ def update(root=ROOT, version=None, fetch=read_url):
         temporary.write(json.dumps(sources, indent=2) + "\n")
         temporary_path = Path(temporary.name)
     temporary_path.replace(destination)
-    print(f"Updated Pi to {sources['version']} with verified archives for {len(platforms)} platforms")
+    print(f"Updated Pi to {sources['version']} with verified archives for {len(sources['hashes'])} platforms")
     return True
 
 

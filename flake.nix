@@ -1,15 +1,19 @@
 {
   description = "Pi coding agent packaged from official releases, with hourly update checks";
 
-  # The 26.05 release still provides the Intel macOS dependencies Pi needs.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Nixpkgs 26.11 removed the Intel macOS package set.
+    nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, nixpkgs-darwin }:
     let
       inherit (nixpkgs) lib;
       platforms = builtins.fromJSON (builtins.readFile ./platforms.json);
       forAllSystems = lib.genAttrs (builtins.attrNames platforms);
-      pkgsFor = forAllSystems (system: import nixpkgs { inherit system; });
+      pkgsFor = forAllSystems (system:
+        import (if system == "x86_64-darwin" then nixpkgs-darwin else nixpkgs) { inherit system; });
       packageFor = system: pkgsFor.${system}.callPackage ./package.nix { };
     in
     {
