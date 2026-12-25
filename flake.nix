@@ -13,7 +13,13 @@
       platforms = builtins.fromJSON (builtins.readFile ./platforms.json);
       forAllSystems = lib.genAttrs (builtins.attrNames platforms);
       pkgsFor = forAllSystems (system:
-        import (if system == "x86_64-darwin" then nixpkgs-darwin else nixpkgs) { inherit system; });
+        import (if system == "x86_64-darwin" then nixpkgs-darwin else nixpkgs) {
+          inherit system;
+          config = lib.optionalAttrs (system == "x86_64-darwin") {
+            # Silence the warning that Nixpkgs 26.05 prints on every evaluation. The README says when support ends.
+            allowDeprecatedx86_64Darwin = true;
+          };
+        });
       packageFor = system: pkgsFor.${system}.callPackage ./package.nix { };
     in
     {

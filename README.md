@@ -48,6 +48,7 @@ For a profile installation, use `nix profile upgrade pi-nix` (check `nix profile
 
 Pi still installs on Intel Macs, but they are not officially supported here:
 
+- They will be dropped by August 2027 at the latest, when [GitHub retires its Intel runners](https://github.com/actions/runner-images/issues/13045) and the check below can no longer run. That happens sooner if Pi stops publishing Intel builds. Version tags from before then stay available.
 - A daily check builds and tests Pi on an Intel Mac. The badge above shows its latest result. Updates and version tags do not wait for it.
 - If a Pi release has no Intel archive, the build stops with a message. Install an earlier version tag instead, with `github:sadjow/pi-nix/v<version>`.
 - Pi is the official release, but its Bash, ripgrep, and fd come from Nixpkgs 26.05, the last release with Intel Mac packages. It gets no security fixes after December 31, 2026.
