@@ -13,6 +13,10 @@ on:
       sources-artifact:
         type: string
         default: ''
+      optional:
+        description: Check the optional platforms instead of the required ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +32,13 @@ jobs:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - id: matrix
-        run: echo "matrix=$(jq -c '{include:[to_entries[] | {system:.key, runner:.value.runner}]}' platforms.json)" >> "$GITHUB_OUTPUT"
+        env:
+          OPTIONAL: ${{ inputs.optional || false }}
+        run: |
+          matrix=$(jq -c --argjson optional "$OPTIONAL" '{include: [to_entries[]
+            | select((.value.optional // false) == $optional)
+            | {system: .key, runner: .value.runner}]}' platforms.json)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   check:
     needs: platforms
@@ -46,7 +56,11 @@ jobs:
         if: inputs.sources-artifact != ''
         with:
           name: ${{ inputs.sources-artifact }}
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+        with:
+          # Nix 2.35 is the last release line with an Intel macOS installer.
+          install_url: ${{ matrix.system == 'x86_64-darwin' && 'https://releases.nixos.org/nix/nix-2.35.6/install' || '' }}
+          install_sha256: ${{ matrix.system == 'x86_64-darwin' && '6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e' || '' }}
       - name: Check package, updater, and workflows
         env:
           EXPECTED_SYSTEM: ${{ matrix.system }}

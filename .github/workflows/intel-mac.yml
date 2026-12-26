@@ -1,0 +1,25 @@
+name: Intel Mac
+
+# Best effort: updates and version tags do not wait for this workflow, so a
+# failure here never holds back the other platforms.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Published version updates do not trigger push workflows.
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+    with:
+      optional: true

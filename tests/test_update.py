@@ -73,6 +73,45 @@ class UpdateTests(unittest.TestCase):
             self.update()
         self.assertFalse((self.root / "sources.json").exists())
 
+    def make_optional(self, system):
+        self.platforms[system]["optional"] = True
+        (self.root / "platforms.json").write_text(json.dumps(self.platforms))
+
+    def remove_asset(self, name, keep_checksum=False):
+        self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != name]
+        if not keep_checksum:
+            sums = self.downloads[self.base + "SHA256SUMS"].decode().splitlines()
+            self.downloads[self.base + "SHA256SUMS"] = "\n".join(
+                line for line in sums if not line.endswith(name)).encode()
+
+    def test_release_without_an_optional_platform_is_published(self):
+        self.make_optional("aarch64-darwin")
+        self.remove_asset("pi-darwin-arm64.tar.gz")
+        self.assertTrue(self.update())
+        self.assertEqual(set(json.loads((self.root / "sources.json").read_text())["hashes"]), {"x86_64-linux"})
+        self.calls.clear()
+        self.assertFalse(self.update())
+        self.assertEqual(len(self.calls), 1, "A packaged release must not be downloaded again every hour")
+
+    def test_optional_platform_returns_with_the_next_release(self):
+        self.make_optional("aarch64-darwin")
+        (self.root / "sources.json").write_text(json.dumps({"version": "1.2.2", "hashes": {"x86_64-linux": "old"}}))
+        self.assertTrue(self.update())
+        self.assertEqual(set(json.loads((self.root / "sources.json").read_text())["hashes"]), set(self.platforms))
+
+    def test_optional_archive_with_a_checksum_must_be_published(self):
+        self.make_optional("aarch64-darwin")
+        self.remove_asset("pi-darwin-arm64.tar.gz", keep_checksum=True)
+        with self.assertRaisesRegex(ValueError, "Missing or unexpected"):
+            self.update()
+        self.assertFalse((self.root / "sources.json").exists())
+
+    def test_corrupt_optional_archive_stops_the_update(self):
+        self.make_optional("aarch64-darwin")
+        self.downloads[self.base + "pi-darwin-arm64.tar.gz"] = b"corrupted"
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            self.update()
+
     def test_github_digest_must_agree(self):
         self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
         with self.assertRaisesRegex(ValueError, "GitHub asset digest mismatch"):
